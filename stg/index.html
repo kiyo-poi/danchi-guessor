@@ -82,8 +82,8 @@ h2{font-size:17px;margin:14px 0 4px}
 {
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const REG={kagoshima:{c:[130.55,31.58]},aira:{c:[130.625,31.72]},kirishima:{c:[130.76,31.74]},satsumasendai:{c:[130.305,31.82]},tokyo:{c:[139.74,35.69]},osaka:{c:[135.51,34.68]}};
-const CATS=[['kgsc','kagoshima','鹿児島中心街（鹿児島中央駅から5km）'],['kgs','kagoshima','鹿児島市（市街地・住宅街・団地）'],['dan','kagoshima','団地モード（鹿児島市の団地だけ）'],['aira','aira','姶良市（姶良・帖佐・重富）'],['kiri','kirishima','霧島市（国分・隼人）'],['sats','satsumasendai','薩摩川内市（川内の市街地）'],['tky','tokyo','東京中心街（山手線の内側の有名な地名）'],['tk23','tokyo','東京23区（23区と有名な地名）'],['osc','osaka','大阪（24区と有名な地名）']];
+const REG={kagoshima:{c:[130.55,31.58]},aira:{c:[130.625,31.72]},kirishima:{c:[130.76,31.74]},satsumasendai:{c:[130.305,31.82]},tokyo:{c:[139.74,35.69]},night:{c:[139.74,35.69]},osaka:{c:[135.51,34.68]}};
+const CATS=[['kgsc','kagoshima','鹿児島中心街（鹿児島中央駅から5km）'],['kgs','kagoshima','鹿児島市（市街地・住宅街・団地）'],['ngt','night','東京ラブホテル街MAP（ラブホ街・風俗街）']];
 const catOf=id=>CATS.find(c=>c[0]===id)||CATS[0];
 // 団地モードで出す町（鹿児島市の主な住宅団地）
 const DANCHI=['星ヶ峯','皇徳寺台','桜ヶ丘','紫原','西紫原町','武岡','西陵','明和','伊敷台','玉里団地','緑ヶ丘町','千年','光山','花野光ヶ丘','東坂元','田上台','自由ヶ丘','錦江台','清和','西伊敷','大明丘','希望ケ丘町','城山','吉野','永吉','原良','坂之上','小松原','和田'];
@@ -161,7 +161,7 @@ if(STG){document.title='[STG] '+document.title;const m=document.createElement('m
 let TOKEN='';try{TOKEN=localStorage.getItem('dgTok')||''}catch(e){}
 if(TOKEN.length<16){TOKEN=(crypto.randomUUID?crypto.randomUUID():Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join(''));try{localStorage.setItem('dgTok',TOKEN)}catch(e){}}
 const params=new URLSearchParams(location.search);
-let challenge=null;{const q=params.get('q');if(q){challenge={cat:catOf(params.get('c')||'kgs')[0],idx:q.split('.').map(Number),score:params.has('s')?+params.get('s'):null,name:(params.get('n')||'').slice(0,20)}}}
+let challenge=null;{const q=params.get('q');if(q&&CATS.some(c=>c[0]===(params.get('c')||'kgs'))){challenge={cat:catOf(params.get('c')||'kgs')[0],idx:q.split('.').map(Number),score:params.has('s')?+params.get('s'):null,name:(params.get('n')||'').slice(0,20)}}}
 let myName='',lastCat='kgsc',lastN='5';try{myName=localStorage.getItem('kgsName')||'';lastN=localStorage.getItem('dgN')||lastN}catch(e){}
 let nbTags=[],spare=[],passMax=0,passLeft=0,hintTags=[],hintsUsed=0,dailyDay='',dailyRetry=false;
 const HINT_MAX=2,HINT_COST=10;
@@ -197,6 +197,11 @@ function setupLayers(){
       ['any',['!',['any',has('小学校'),has('中学校')]],['any',...SCH_OK.map(has)]]],
     layout:{'icon-image':['match',['get','class'],'college','college','school'],'icon-size':.9,'text-field':nm,'text-font':['Noto Sans Regular'],'text-size':12,'text-anchor':'top','text-offset':[0,.8],'text-max-width':8,'text-optional':true},
     paint:{'text-color':'#5b4a2e','text-halo-color':'#fff','text-halo-width':1.6}});
+  // 駅（東京ラブホテル街MAPのときだけ出す。夜の街は駅からの位置で探すため）
+  if(map.getSource('openmaptiles'))map.addLayer({id:'stations',type:'symbol',source:'openmaptiles','source-layer':'poi',minzoom:12,
+    filter:['all',['==',['get','class'],'railway'],['==',['get','subclass'],'station']],
+    layout:{visibility:region==='night'?'visible':'none','icon-image':'railway_11','text-field':nm,'text-font':['Noto Sans Regular'],'text-size':13,'text-anchor':'top','text-offset':[0,.8],'text-optional':true},
+    paint:{'text-color':'#1b1f21','text-halo-color':'#fff','text-halo-width':2}});
   // 有名スポット（spots-地域.json の [名前,経度,緯度,アイコン]）。5番目に'ad'を入れると広告スポットとして金色で出す
   map.addSource('spots',{type:'geojson',data:spotData});
   map.addLayer({id:'spots-bg',type:'circle',source:'spots',paint:{'circle-radius':11,'circle-color':['case',['==',['get','k'],'ad'],'#ffe58a','#fff'],'circle-stroke-color':['case',['==',['get','k'],'ad'],'#c9a227','#1b1f21'],'circle-stroke-width':1.5}});
@@ -219,7 +224,7 @@ $('layer').value=mapStyle;bgmLabel();$('bgmBtn').onclick=bgmToggle;
 $('layer').onchange=e=>{mapStyle=e.target.value;track('map_style',{style:mapStyle});try{localStorage.setItem('dgMap',mapStyle)}catch(x){}map.setStyle(styleUrl(mapStyle),{diff:false})};
 
 function begin(c,list,m){track('game_start',{area:c,mode:m});spare=[];passMax=passLeft=0;bgmPlay('game');cat=c;region=catOf(c)[1];mode=m;$('ov').hidden=true;$('qName').textContent='読み込み中…';
-  loadSpots(region);loadRegion(region).then(d=>{qs=typeof list==='function'?list(d):list;qi=0;results=[];newRound()}).catch(()=>{$('ov').hidden=false;$('card').innerHTML='<h1>町のデータを読み込めませんでした</h1><p>ページを開き直してください。</p>'})}
+  loadSpots(region);if(map.getLayer('stations'))map.setLayoutProperty('stations','visibility',region==='night'?'visible':'none');loadRegion(region).then(d=>{qs=typeof list==='function'?list(d):list;qi=0;results=[];newRound()}).catch(()=>{$('ov').hidden=false;$('card').innerHTML='<h1>町のデータを読み込めませんでした</h1><p>ページを開き直してください。</p>'})}
 function startScreen(){
   $('ov').hidden=false;BGM.song='title';if(BGM.timer)bgmPlay('title');
   const b=best[lastCat],today=jstDay(),dd=lsGet('dgDaily',{});const done=dd.day===today;
