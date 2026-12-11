@@ -58,12 +58,21 @@ input{font:inherit;width:100%;min-height:44px;padding:0 12px;border-radius:10px;
 .bestline{margin:8px 0 0;font-size:13px;color:#666;text-align:center}.bestline:empty{display:none}
 .tools{display:flex;gap:8px;margin-top:12px}.tools button{flex:1;font-size:14px;padding:0 6px}
 .how{margin-top:12px;font-size:13px;color:#555}.how summary{cursor:pointer;font-weight:700;padding:6px 0}.how ol{margin:4px 0 0;padding-left:20px}.how li{margin:3px 0}
-#pass{position:absolute;top:10px;right:10px;z-index:4;min-height:40px;padding:0 14px;border-radius:99px;font-size:14px;box-shadow:0 2px 10px rgba(0,0,0,.2)}
+#pass,#hint{position:absolute;top:10px;right:10px;z-index:4;min-height:40px;padding:0 14px;border-radius:99px;font-size:14px;box-shadow:0 2px 10px rgba(0,0,0,.2)}
+#hint{top:58px;background:#fff8e6;border-color:#e8b73a}
+.hinttag{background:#fff8e6;color:#7a5600;font-weight:900;font-size:14px;padding:2px 9px;border-radius:8px;border:2px solid #e8b73a;pointer-events:none;animation:fade .4s both;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.daily{background:linear-gradient(135deg,#fff3f0,#fff8e6);border:2px solid #d8321f;border-radius:14px;padding:12px;margin:8px 0 10px}
+.daily b{font-size:17px}.daily p{margin:2px 0 8px;font-size:13px;color:#555}.daily button{width:100%}
+.emo{font-size:26px;letter-spacing:2px;margin:4px 0}
+.sub2{width:100%;margin-top:8px;font-size:14px;min-height:40px}
+.coll{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0 10px}.coll div{border:1.5px solid #ddd;border-radius:10px;padding:5px 8px;font-size:13px;font-weight:700}.coll div.lock{color:#bbb;background:#f6f6f6}.coll small{display:block;color:#888;font-weight:400;font-size:11px}
+h2{font-size:17px;margin:14px 0 4px}
+.stat{display:flex;gap:8px}.stat div{flex:1;background:#f3f3f1;border-radius:10px;padding:6px;text-align:center;font-size:12px;color:#555}.stat b{display:block;font-size:22px;color:#1b1f21}
 </style></head><body>
 <div id="app">
 <header><b><em id="qName">—</em><small id="qWard"></small> を囲め</b><span class="sub" id="qNo"></span><span id="timer" class="timer">2:00</span><span class="sp"></span>
 <select id="layer" aria-label="地図の種類"><option value="liberty">地図：カラフル</option><option value="positron">地図：シンプル</option><option value="bright">地図：くっきり</option><option value="photo">航空写真＋道路名</option><option value="old">昔の航空写真（1974〜78年）</option></select><button id="bgmBtn" type="button">♪ BGM</button></header>
-<div id="mapwrap"><div id="map"></div><div id="pop" hidden></div><button id="pass" type="button" hidden>パス</button></div>
+<div id="mapwrap"><div id="map"></div><div id="pop" hidden></div><button id="pass" type="button" hidden>パス</button><button id="hint" type="button" hidden>ヒント</button></div>
 <footer><span id="msg">境界の角をクリックして点を打つ。最初の点を押すと閉じます。</span>
 <button id="undo">1つ戻す</button><button id="clear">全部消す</button><button class="go" id="ok" disabled>これで決定</button></footer>
 </div>
@@ -73,12 +82,25 @@ input{font:inherit;width:100%;min-height:44px;padding:0 12px;border-radius:10px;
 {
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const REG={kagoshima:{c:[130.55,31.58]},tokyo:{c:[139.74,35.69]},osaka:{c:[135.51,34.68]}};
-const CATS=[['kgsc','kagoshima','鹿児島中心街（鹿児島中央駅から5km）'],['kgs','kagoshima','鹿児島市（市街地・住宅街・団地）'],['tky','tokyo','東京中心街（山手線の内側の有名な地名）'],['tk23','tokyo','東京23区（23区と有名な地名）'],['osc','osaka','大阪（24区と有名な地名）']];
+const REG={kagoshima:{c:[130.55,31.58]},aira:{c:[130.625,31.72]},kirishima:{c:[130.76,31.74]},satsumasendai:{c:[130.305,31.82]},tokyo:{c:[139.74,35.69]},osaka:{c:[135.51,34.68]}};
+const CATS=[['kgsc','kagoshima','鹿児島中心街（鹿児島中央駅から5km）'],['kgs','kagoshima','鹿児島市（市街地・住宅街・団地）'],['dan','kagoshima','団地モード（鹿児島市の団地だけ）'],['aira','aira','姶良市（姶良・帖佐・重富）'],['kiri','kirishima','霧島市（国分・隼人）'],['sats','satsumasendai','薩摩川内市（川内の市街地）'],['tky','tokyo','東京中心街（山手線の内側の有名な地名）'],['tk23','tokyo','東京23区（23区と有名な地名）'],['osc','osaka','大阪（24区と有名な地名）']];
 const catOf=id=>CATS.find(c=>c[0]===id)||CATS[0];
+// 団地モードで出す町（鹿児島市の主な住宅団地）
+const DANCHI=['星ヶ峯','皇徳寺台','桜ヶ丘','紫原','西紫原町','武岡','西陵','明和','伊敷台','玉里団地','緑ヶ丘町','千年','光山','花野光ヶ丘','東坂元','田上台','自由ヶ丘','錦江台','清和','西伊敷','大明丘','希望ケ丘町','城山','吉野','永吉','原良','坂之上','小松原','和田'];
 const DATA={};// region -> {keys:[], map:{}, cat:{id:[keys]}}
 const loadRegion=r=>DATA[r]?Promise.resolve(DATA[r]):fetch('towns-'+r+'.json').then(x=>x.json()).then(rows=>{const d={keys:[],map:{},cat:{}};
-  for(const [k,x,y,s,p,c,cs] of rows){d.keys.push(k);d.map[k]={x,y,s,p,c};for(const id of cs.split(' ').filter(Boolean))(d.cat[id]=d.cat[id]||[]).push(k)}return DATA[r]=d});
+  for(const [k,x,y,s,p,c,cs] of rows){d.keys.push(k);d.map[k]={x,y,s,p,c};for(const id of cs.split(' ').filter(Boolean))(d.cat[id]=d.cat[id]||[]).push(k)}
+  if(r==='kagoshima')d.cat.dan=DANCHI.filter(k=>d.map[k]);return DATA[r]=d});
+// ---- 今日の5問：日本時間の日付から、全員同じ5問を選ぶ ----
+const jstDay=()=>new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
+const DAY0=Date.UTC(2026,11,11);const dayNo=d=>Math.round((Date.parse(d)-DAY0)/864e5)+1;
+const seeded=str=>{let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19}return()=>{h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);h^=h>>>16;return(h>>>0)/4294967296}};
+const dailyPick=(d,day)=>{const pool=d.keys.filter(k=>d.cat.kgs.includes(k)||d.cat.kgsc.includes(k)||d.cat.dan.includes(k)),rnd=seeded('danchi-'+day),a=pool.slice();
+  for(let i=a.length-1;i>0;i--){const j=rnd()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a.slice(0,5)};
+const emojiOf=s=>s>=80?'🟩':s>=50?'🟨':s>=20?'🟧':'⬜';
+const SITE='https://kiyo-poi.github.io/danchi-guessor/'+(/\/stg\//.test(location.pathname)?'stg/':'');
+const lsGet=(k,def)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):def}catch(e){return def}};
+const lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const NA=['坂道の','三丁目の','回覧板の','団地の','自治会の','袋小路の','角地の','公民館の','路地裏の','境界線の','バス停の','商店街の','高台の','裏通りの','町内会の'];
 const NB=['主','番人','達人','住人','ご隠居','見習い','名人','さすらい人','案内人','守り神','常連','新入り'];
 const randName=()=>NA[Math.random()*NA.length|0]+NB[Math.random()*NB.length|0];
@@ -100,7 +122,7 @@ function bgmTick(){const S=SONGS[BGM.song];if(!S||!BGM.ctx)return;const sp=60/S.
     BGM.next+=sp;BGM.step++}}
 function bgmPlay(name){BGM.song=name;if(!BGM.on)return;bgmInit();if(!BGM.ctx)return;BGM.ctx.resume();BGM.step=0;BGM.next=BGM.ctx.currentTime+.05;clearInterval(BGM.timer);BGM.timer=setInterval(bgmTick,60)}
 function bgmStop(){clearInterval(BGM.timer);BGM.timer=null}
-function bgmToggle(){BGM.on=!BGM.on;try{localStorage.setItem('dgBgm',BGM.on?'on':'off')}catch(e){}bgmLabel();BGM.on?bgmPlay(BGM.song||'title'):bgmStop()}
+function bgmToggle(){BGM.on=!BGM.on;track('bgm_toggle',{on:BGM.on});try{localStorage.setItem('dgBgm',BGM.on?'on':'off')}catch(e){}bgmLabel();BGM.on?bgmPlay(BGM.song||'title'):bgmStop()}
 function bgmLabel(){for(const id of ['bgmBtn','bgmBtn2'])if($(id))$(id).textContent=BGM.on?'♪ BGM オン':'♪ BGM オフ'}
 document.addEventListener('pointerdown',()=>{if(BGM.on&&!BGM.timer&&BGM.song)bgmPlay(BGM.song)},{once:false});
 const disp=k=>k.split(' ').pop(),ward=k=>k.includes(' ')?k.split(' ')[0]:'';
@@ -125,6 +147,14 @@ const SB_URL='https://mzebygrmdgsjulxugtsi.supabase.co',SB_KEY='eyJhbGciOiJIUzI1
 const sb=(path,opt={})=>fetch(SB_URL+'/rest/v1/'+path,{...opt,headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json',...(opt.headers||{})}}).then(r=>{if(!r.ok)throw r;return r.status===201||r.status===204?null:r.json()});
 // STG（/stg/ 以下で開いたとき）はランキングを別テーブルに分け、画面に目印を出す
 const STG=/\/stg\//.test(location.pathname),TBL=STG?'scores_stg':'scores';
+// ---- Googleアナリティクス（GA4）----
+// GA_ID に測定ID（G-から始まる文字列）を入れると計測が始まる。空のままなら何も送らない。
+// STG（/stg/）ではデバッグ扱いで送るので、GAの「DebugView」で確認でき、通常のレポートには混ざらない。
+const GA_ID='';
+window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}
+if(GA_ID){const g=document.createElement('script');g.async=true;g.src='https://www.googletagmanager.com/gtag/js?id='+GA_ID;document.head.appendChild(g);
+  gtag('js',new Date());gtag('config',GA_ID,STG?{debug_mode:true,env:'stg'}:{env:'prod'})}
+const track=(name,p={})=>{try{if(GA_ID)gtag('event',name,STG?{...p,debug_mode:true}:p)}catch(e){}};
 if(STG){document.title='[STG] '+document.title;const m=document.createElement('meta');m.name='robots';m.content='noindex';document.head.appendChild(m);
   const t=document.createElement('div');t.textContent='STG（テスト用）';t.style.cssText='position:fixed;left:50%;top:0;transform:translateX(-50%);z-index:3000;background:#2f6bff;color:#fff;font-weight:900;font-size:10px;line-height:1.2;padding:1px 10px;border-radius:0 0 8px 8px;pointer-events:none;white-space:nowrap';document.body.appendChild(t)}
 // 名前の持ち主を見分けるための合言葉（この端末だけに保存。同じ名前を他の人が使えないようにする）
@@ -133,7 +163,8 @@ if(TOKEN.length<16){TOKEN=(crypto.randomUUID?crypto.randomUUID():Array.from(cryp
 const params=new URLSearchParams(location.search);
 let challenge=null;{const q=params.get('q');if(q){challenge={cat:catOf(params.get('c')||'kgs')[0],idx:q.split('.').map(Number),score:params.has('s')?+params.get('s'):null,name:(params.get('n')||'').slice(0,20)}}}
 let myName='',lastCat='kgsc',lastN='5';try{myName=localStorage.getItem('kgsName')||'';lastN=localStorage.getItem('dgN')||lastN}catch(e){}
-let nbTags=[],spare=[],passMax=0,passLeft=0;
+let nbTags=[],spare=[],passMax=0,passLeft=0,hintTags=[],hintsUsed=0,dailyDay='',dailyRetry=false;
+const HINT_MAX=2,HINT_COST=10;
 const LIMIT=120;let timerId=null,endAt=0;let region='kagoshima',cat='kgsc',mode='',qs=[],qi=0,results=[],key='',pts=[],closed=false,revealed=false,best={},tag=null,firstSym;
 try{best=JSON.parse(localStorage.getItem('dgBest')||'{}')}catch(e){}
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -185,23 +216,27 @@ let started=false;
 map.on('style.load',()=>{setupLayers();if(!started){started=true;startScreen()}});
 const styleUrl=v=>OFM+(v==='positron'||v==='bright'?v:'liberty');
 $('layer').value=mapStyle;bgmLabel();$('bgmBtn').onclick=bgmToggle;
-$('layer').onchange=e=>{mapStyle=e.target.value;try{localStorage.setItem('dgMap',mapStyle)}catch(x){}map.setStyle(styleUrl(mapStyle),{diff:false})};
+$('layer').onchange=e=>{mapStyle=e.target.value;track('map_style',{style:mapStyle});try{localStorage.setItem('dgMap',mapStyle)}catch(x){}map.setStyle(styleUrl(mapStyle),{diff:false})};
 
-function begin(c,list,m){spare=[];passMax=passLeft=0;bgmPlay('game');cat=c;region=catOf(c)[1];mode=m;$('ov').hidden=true;$('qName').textContent='読み込み中…';
+function begin(c,list,m){track('game_start',{area:c,mode:m});spare=[];passMax=passLeft=0;bgmPlay('game');cat=c;region=catOf(c)[1];mode=m;$('ov').hidden=true;$('qName').textContent='読み込み中…';
   loadSpots(region);loadRegion(region).then(d=>{qs=typeof list==='function'?list(d):list;qi=0;results=[];newRound()}).catch(()=>{$('ov').hidden=false;$('card').innerHTML='<h1>町のデータを読み込めませんでした</h1><p>ページを開き直してください。</p>'})}
 function startScreen(){
   $('ov').hidden=false;BGM.song='title';if(BGM.timer)bgmPlay('title');
-  const b=best[lastCat];
+  const b=best[lastCat],today=jstDay(),dd=lsGet('dgDaily',{});const done=dd.day===today;
   $('card').innerHTML=`<div class="hero"><img src="icon-180.png" alt=""><div><h1>Danchi Guessor</h1><p>団地の境界線当てゲーム</p></div></div>
   <p class="lead">地図の上で町の境界を囲んで、本物とどれだけ重なるかを競います。</p>
   <div class="facts"><span>1問 2分</span><span>100点満点</span><span>町名は地図から消去</span></div>
+  <div class="daily"><b>📅 今日の5問 #${dayNo(today)}</b><p>${done?`今日の結果：<b>${dd.total}点</b>　${esc(dd.emo||'')}`:'毎日0時に変わる、全員共通の5問（鹿児島市）。記録に残るのは1日1回目だけ。'}</p><button class="go" id="goDaily" type="button">${done?'今日の結果とランキングを見る':'今日の5問に挑戦'}</button></div>
   <div class="opt"><label for="setSel">出題エリア</label><select id="setSel">${CATS.map(c=>`<option value="${c[0]}"${c[0]===lastCat?' selected':''}>${c[2]}</option>`).join('')}</select></div>
   <div class="opt"><label>問題数</label><input type="hidden" id="nSel" value="${['5','10'].includes(lastN)?lastN:'5'}"><div class="seg" id="nSeg">${['5','10'].map(n=>`<button type="button" data-n="${n}">${n}問</button>`).join('')}</div></div>
   <div class="opt"><label for="nm0">ニックネーム（ランキングに載ります）</label><div class="row" style="margin-top:0"><input id="nm0" maxlength="20" value="${esc(myName)}" placeholder="ニックネームを入力" style="flex:3"><button id="reroll" type="button" style="flex:1;padding:0 8px">おまかせ</button></div><p id="nmMsg" class="note" style="margin:4px 0 0;color:#d8321f"></p><div id="pinBox" class="pinbox" hidden><p id="pinMsg"></p><div class="row" style="margin-top:6px"><input id="pin" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="4桁の数字" style="flex:1;font-size:18px"><button id="pinOk" type="button" class="go" style="flex:0 0 96px;padding:0 8px"></button></div><p id="pinErr" class="note" style="margin:4px 0 0;color:#d8321f"></p></div></div>
   <button class="go big2" id="go">スタート</button>
+  <button id="goPrac" class="sub2" type="button">🔰 練習モード（時間制限なし・ランキングなし）</button>
   <p id="bestLine" class="bestline">${b?`このエリアの最高：1問あたり平均${b}点`:''}</p>
-  <div class="tools"><button id="rankBtn" type="button">🏆 ランキング</button><button id="bgmBtn2" type="button"></button></div>
-  <details class="how"><summary>遊び方</summary><ol><li>出題された町の境界だと思う場所の角を、地図の上で順にタップします。</li><li>最初の点をもう一度タップすると線が閉じます。「これで決定」で採点です。</li><li>手がかりは道路の名前と、駅や名所などの有名なスポットだけ。そこからの位置関係で推理してください。</li><li>わからない町は「パス」で別の町に替えられます（5問につき1回）。</li></ol></details>`;
+  <div class="tools"><button id="rankBtn" type="button">🏆 ランキング</button><button id="recBtn" type="button">📒 記録・称号</button><button id="bgmBtn2" type="button"></button></div>
+  <details class="how"><summary>遊び方</summary><ol><li>出題された町の境界だと思う場所の角を、地図の上で順にタップします。</li><li>最初の点をもう一度タップすると線が閉じます。「これで決定」で採点です。</li><li>手がかりは道路の名前と、駅や名所などの有名なスポットだけ。そこからの位置関係で推理してください。</li><li>わからない町は「パス」で別の町に替えられます（5問につき1回）。</li><li>「ヒント」を押すと近くの町の名前が1つ出ます（1問2回まで。1回につき10点減点）。</li></ol></details>`;
+  $('recBtn').onclick=showRecords;
+  $('goPrac').onclick=()=>{const c=$('setSel').value,n=+$('nSel').value;begin(c,d=>{const all=shuffle(d.cat[c]||[]);spare=all.slice(n);passMax=passLeft=Infinity;return all.slice(0,n)},'practice')};
   const segUpd=()=>{for(const x of $('nSeg').children)x.classList.toggle('on',x.dataset.n===$('nSel').value)};segUpd();for(const x of $('nSeg').children)x.onclick=()=>{$('nSel').value=x.dataset.n;segUpd()};
   bgmLabel();$('bgmBtn2').onclick=bgmToggle;
   $('setSel').onchange=()=>{const v=best[$('setSel').value];$('bestLine').textContent=v?`このエリアの最高：1問あたり平均${v}点`:''};
@@ -235,6 +270,10 @@ function startScreen(){
   const startRank=()=>{const c=$('setSel').value,n=$('nSel').value;lastCat=c;lastN=n;try{localStorage.setItem('dgCat',c);localStorage.setItem('dgN',n)}catch(e){}
     begin(c,d=>{const all=shuffle(d.cat[c]||[]);spare=all.slice(+n);passMax=passLeft=Math.round(+n/5);return all.slice(0,+n)},'rank'+n)};
   if($('goChal')){const g=$('goChal').onclick;$('goChal').onclick=async()=>{if(await needName(g))g()}}
+  // 今日の5問：2回目以降（途中でやめて開き直した場合も）は記録に残さない
+  const startDaily=()=>{const st=lsGet('dgDailyStart','');dailyRetry=st===today;lsSet('dgDailyStart',today);dailyDay=today;
+    begin('kgs',d=>dailyPick(d,today),'daily')};
+  $('goDaily').onclick=async()=>{if(done)return showRanking('daily',5,myName);if(await needName(startDaily))startDaily()};
   $('go').onclick=async()=>{if(await needName(startRank))startRank()};
 }
 function bounds(rings){const b=new maplibregl.LngLatBounds();for(const r of rings)for(const p of r)b.extend([p[1],p[0]]);return b}
@@ -249,9 +288,21 @@ function startRound(){nbData=fc([]);nbOn=false;ansData=fc([]);map.getSource('nb'
   map.fitBounds([[x-span/2,y-span/2],[x+span/2,y+span/2]],{duration:0});
   $('qName').textContent=disp(key);$('qWard').textContent=ward(key)?'（'+ward(key)+'）':'';$('qNo').textContent=`第${qi+1}問 / ${qs.length}`;
   $('msg').textContent='境界の角をクリックして点を打つ。最初の点を押すと閉じます。';
-  for(const id of ['undo','clear'])$(id).hidden=false;$('ok').textContent='これで決定';upd();
-  endAt=Date.now()+LIMIT*1000;clearInterval(timerId);tick();timerId=setInterval(tick,250);
+  for(const id of ['undo','clear'])$(id).hidden=false;$('ok').textContent='これで決定';
+  for(const m of hintTags)m.remove();hintTags=[];hintsUsed=0;upd();
+  clearInterval(timerId);
+  if(mode==='practice'){$('timer').textContent='練習';$('timer').classList.remove('low');return}
+  endAt=Date.now()+LIMIT*1000;tick();timerId=setInterval(tick,250);
 }
+// ヒント：出題の町に近い町の名前を地図に出す（1回ごとに減点）
+function nearTowns(k){const M=DATA[region].map,t=M[k],cos=Math.cos(t.y*Math.PI/180),isW=t.p==='W';
+  return Object.keys(M).filter(n=>n!==k&&(M[n].p==='W')===isW).sort((a,b)=>Math.hypot((M[a].x-t.x)*cos,M[a].y-t.y)-Math.hypot((M[b].x-t.x)*cos,M[b].y-t.y))}
+$('hint').onclick=()=>{if(revealed||hintsUsed>=HINT_MAX||!$('ov').hidden||!key)return;
+  const n=nearTowns(key)[hintsUsed];if(!n)return;hintsUsed++;track('hint_use',{area:cat,question_no:qi+1,count:hintsUsed});
+  const M=DATA[region].map[n],el=document.createElement('div');el.className='hinttag';el.textContent='💡'+disp(n);
+  hintTags.push(new maplibregl.Marker({element:el}).setLngLat([M.x,M.y]).addTo(map));
+  const b=map.getBounds();if(!b.contains([M.x,M.y])){b.extend([M.x,M.y]);map.fitBounds(b,{padding:50,duration:600})}
+  $('msg').textContent=`ヒント：「${disp(n)}」はこの近く（${hintsUsed*HINT_COST}点減点）`;upd()};
 function tick(){const left=Math.max(0,Math.ceil((endAt-Date.now())/1000));$('timer').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');$('timer').classList.toggle('low',left<=30);if(left===0){clearInterval(timerId);if(!revealed)submit(true)}}
 function redraw(){
   const f=[],ll=pts.map(p=>[p[1],p[0]]);
@@ -260,9 +311,10 @@ function redraw(){
   const src=map.getSource('me');if(src)src.setData(fc(f));
 }
 function upd(){$('ok').disabled=!revealed&&pts.length<3;$('undo').disabled=!pts.length;$('clear').disabled=!pts.length;
-  const b=$('pass');b.hidden=!passMax;b.disabled=revealed||!passLeft||!spare.length;b.textContent=`パス（残り${passLeft}回）`}
+  const b=$('pass');b.hidden=!passMax;b.disabled=revealed||!passLeft||!spare.length;b.textContent=passLeft===Infinity?'パス':`パス（残り${passLeft}回）`;
+  const h=$('hint');h.hidden=!key;h.style.top=passMax?'':'10px';h.disabled=revealed||hintsUsed>=HINT_MAX;h.textContent=hintsUsed>=HINT_MAX?'ヒント（使い切り）':`💡ヒント（-${HINT_COST}点・残り${HINT_MAX-hintsUsed}）`}
 // パス：点数はつけずに別の町と入れ替える（回数制限あり。挑戦状では使えない）
-$('pass').onclick=()=>{if(revealed||!passLeft||!spare.length||!$('ov').hidden)return;passLeft--;qs[qi]=spare.shift();clearInterval(timerId);pts=[];closed=false;redraw();upd();$('pass').disabled=true;newRound()};
+$('pass').onclick=()=>{if(revealed||!passLeft||!spare.length||!$('ov').hidden)return;track('pass_use',{area:cat,question_no:qi+1});passLeft--;qs[qi]=spare.shift();clearInterval(timerId);pts=[];closed=false;redraw();upd();$('pass').disabled=true;newRound()};
 map.on('click',e=>{
   if(revealed||closed||!$('ov').hidden||!key)return;
   if(pts.length>=3){const f=map.project([pts[0][1],pts[0][0]]);if(Math.hypot(f.x-e.point.x,f.y-e.point.y)<14){closed=true;redraw();upd();return}}
@@ -305,7 +357,7 @@ function showNeighbors(k){
 }
 function submit(timeout){
   clearInterval(timerId);
-  const r=pts.length>=3?judge():{iou:0,dice:0,cover:0,extra:0},s=Math.round(r.dice*100);results.push({name:key,s});revealed=true;closed=true;redraw();
+  const r=pts.length>=3?judge():{iou:0,dice:0,cover:0,extra:0},raw=Math.round(r.dice*100),s=Math.max(0,raw-hintsUsed*HINT_COST);results.push({name:key,s,raw,h:hintsUsed,pts:pts.slice()});track('round_finish',{area:cat,score:s,timeout:!!timeout,question_no:qi+1,hints:hintsUsed});revealed=true;closed=true;redraw();
   ansData=fc(TOWNS[key].map(r=>({type:'Feature',properties:{},geometry:{type:'Polygon',coordinates:[ringLL(r)]}})));map.getSource('ans').setData(ansData);
   if(!reduce){let k=0;const a=()=>{k=Math.min(1,k+.04);map.setPaintProperty('ans-f','fill-opacity',.22*k);map.setPaintProperty('ans-l','line-width',1+4*k);if(k<1)requestAnimationFrame(a)};map.setPaintProperty('ans-f','fill-opacity',0);setTimeout(a,700)}
   setTimeout(()=>showNeighbors(key),reduce?0:1500);
@@ -314,35 +366,103 @@ function submit(timeout){
   for(const p of pts)b.extend([p[1],p[0]]);map.fitBounds(b,{padding:{top:60,bottom:200,left:40,right:40},duration:reduce?0:1300,curve:1.6});
   const ttl=titleOf(s);results[results.length-1].t=ttl;
   $('msg').textContent=`町の${Math.round(r.cover*100)}%を囲めた／線の${Math.round(r.extra*100)}%は町の外`;
-  const pop=$('pop');pop.style.setProperty('--c',colorOf(s));pop.innerHTML=`${timeout?'<div class="to">時間切れ！</div>':''}<div class="sc"><span id="scN">0</span><small>点</small></div><div class="ttl">称号「${esc(ttl)}」</div>`;
+  const pop=$('pop');pop.style.setProperty('--c',colorOf(s));pop.innerHTML=`${timeout?'<div class="to">時間切れ！</div>':''}<div class="sc"><span id="scN">0</span><small>点</small></div>${hintsUsed?`<div style="font-size:13px;color:#7a5600">${raw}点 − ヒント${hintsUsed*HINT_COST}点</div>`:''}<div class="ttl">称号「${esc(ttl)}」</div>`;
   pop.hidden=true;setTimeout(()=>{pop.hidden=false;pop.classList.remove('go');void pop.offsetWidth;pop.classList.add('go');countUp($('scN'),s);setTimeout(()=>{pop.querySelector('.ttl').classList.add('in')},reduce?0:950)},reduce?0:1100);
   for(const id of ['undo','clear'])$(id).hidden=true;$('ok').textContent=qi+1<qs.length?'次へ':'結果を見る';upd();
 }
-function showRanking(c,n,me,myTot){
-  $('ov').hidden=false;
-  const tabs=[5,10].map(k=>`<button class="tab${k===n?' on':''}" data-n="${k}">${k}問</button>`).join('');
-  $('card').innerHTML=`<h1>ランキング</h1><div class="opt"><select id="rkCat" aria-label="エリア">${CATS.map(x=>`<option value="${x[0]}"${x[0]===c?' selected':''}>${x[2]}</option>`).join('')}</select></div><div class="row">${tabs}</div><div id="rk">読み込み中…</div><button id="back" style="width:100%;margin-top:10px">戻る</button>`;
-  $('back').onclick=startScreen;$('rkCat').onchange=()=>showRanking($('rkCat').value,n);for(const b of document.querySelectorAll('.tab'))b.onclick=()=>showRanking($('rkCat').value,+b.dataset.n);
-  sb(`${TBL}?select=name,total,created_at&cat=eq.${c}&n=eq.${n}&order=total.desc,created_at.asc&limit=30`).then(rows=>{
-    if(!$('rk'))return;$('rk').innerHTML=rows.length?`<table>${rows.map((r,i)=>`<tr${me&&r.name===me?' class="me"':''}><td>${i+1}位</td><td>${esc(r.name)}</td><td class="n">${r.total}点</td></tr>`).join('')}</table>`:'<p>まだ誰も登録していません。1番乗りのチャンス！</p>'})
+function showRanking(c,n,me){track('ranking_view',{area:c,questions:n});
+  $('ov').hidden=false;const isD=c==='daily',today=jstDay();
+  const tabs=isD?'':`<div class="row">${[5,10].map(k=>`<button class="tab${k===n?' on':''}" data-n="${k}">${k}問</button>`).join('')}</div>`;
+  $('card').innerHTML=`<h1>ランキング</h1><div class="opt"><select id="rkCat" aria-label="エリア"><option value="daily"${isD?' selected':''}>📅 今日の5問 #${dayNo(today)}</option>${CATS.map(x=>`<option value="${x[0]}"${x[0]===c?' selected':''}>${x[2]}</option>`).join('')}</select></div>${tabs}<div id="rkMine"></div><div id="rk">読み込み中…</div><button id="back" style="width:100%;margin-top:10px">戻る</button>`;
+  $('back').onclick=startScreen;$('rkCat').onchange=()=>showRanking($('rkCat').value,n===10?10:5,me);for(const b of document.querySelectorAll('.tab'))b.onclick=()=>showRanking($('rkCat').value,+b.dataset.n,me);
+  if(isD){const dd=lsGet('dgDaily',{});if(dd.day===today){$('rkMine').innerHTML=`<p style="margin:4px 0">あなたの今日：<b>${dd.total}点</b>　<span style="font-size:20px">${esc(dd.emo||'')}</span></p><button class="go" id="dShare" style="width:100%">結果をシェア</button><div id="dShareBox"></div>`;$('dShare').onclick=()=>shareText(dd.text,$('dShareBox'))}}
+  const q=isD?`daily_scores?select=name,total,created_at&day=eq.${today}&stg=eq.${STG}&order=total.desc,created_at.asc&limit=30`:`${TBL}?select=name,total,created_at&cat=eq.${c}&n=eq.${n}&order=total.desc,created_at.asc&limit=30`;
+  sb(q).then(rows=>{
+    if(!$('rk'))return;$('rk').innerHTML=rows.length?`<table>${rows.map((r,i)=>`<tr${me&&r.name===me?' class="me"':''}><td>${i+1}位</td><td>${esc(r.name)}</td><td class="n">${r.total}点</td></tr>`).join('')}</table>`:`<p>${isD?'今日はまだ誰も挑戦していません。1番乗りのチャンス！':'まだ誰も登録していません。1番乗りのチャンス！'}</p>`})
   .catch(()=>{if($('rk'))$('rk').textContent='ランキングを読み込めませんでした'});
 }
-function finish(){$('pop').hidden=true;bgmPlay('title');
-  const tot=results.reduce((a,b)=>a+b.s,0),avg=Math.round(tot/results.length),pct=Math.round(tot/(results.length*100)*100),nb=avg>(best[cat]||0);if(nb){best[cat]=avg;try{localStorage.setItem('dgBest',JSON.stringify(best))}catch(e){}}
+// 文字でシェア：スマホは共有メニュー、パソコンはコピー＋X・LINEのボタン
+function shareText(text,box){track('share_text',{mode});
+  if(navigator.share&&matchMedia('(pointer:coarse)').matches){navigator.share({text}).catch(()=>{});return}
+  box.innerHTML=`<textarea readonly style="width:100%;height:110px;font:inherit;font-size:14px;margin-top:8px;border-radius:10px;border:1.5px solid #ccc;padding:8px">${esc(text)}</textarea><div class="row"><button type="button" class="cp">コピー</button><a class="btn" style="background:#000" target="_blank" rel="noopener" href="https://x.com/intent/post?text=${encodeURIComponent(text)}">Xに投稿</a><a class="btn" target="_blank" rel="noopener" href="https://line.me/R/msg/text/?${encodeURIComponent(text)}">LINEで送る</a></div>`;
+  const b=box.querySelector('.cp');b.onclick=()=>navigator.clipboard.writeText(text).then(()=>b.textContent='コピーしました',()=>box.querySelector('textarea').select())}
+// 結果画像：点数・称号・各問の「正解（赤）とあなたの線（青）」を1枚の画像にする
+function rr(x,X,Y,W,H,R){x.beginPath();x.moveTo(X+R,Y);x.arcTo(X+W,Y,X+W,Y+H,R);x.arcTo(X+W,Y+H,X,Y+H,R);x.arcTo(X,Y+H,X,Y,R);x.arcTo(X,Y,X+W,Y,R);x.closePath()}
+async function makeImage(info){
+  const rows=Math.ceil(results.length/5),W=1080,H=890+rows*270,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+  const F='"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif';
+  x.fillStyle='#f3f3f1';x.fillRect(0,0,W,H);x.fillStyle='#fff';rr(x,40,40,W-80,H-80,40);x.fill();
+  try{const im=new Image();im.src='icon-180.png';await im.decode();x.save();rr(x,90,86,110,110,24);x.clip();x.drawImage(im,90,86,110,110);x.restore()}catch(e){}
+  x.textAlign='left';x.fillStyle='#1b1f21';x.font='900 58px '+F;x.fillText('Danchi Guessor',224,148);x.fillStyle='#d8321f';x.font='700 30px '+F;x.fillText('団地の境界線当てゲーム',226,190);
+  x.textAlign='center';x.fillStyle='#666';x.font='700 34px '+F;x.fillText(info.label,W/2,275);
+  x.fillStyle='#d8321f';x.font='900 150px '+F;x.fillText(info.tot+'点',W/2,430);
+  x.fillStyle='#555';x.font='700 32px '+F;x.fillText(`${results.length*100}点満点・達成率 ${info.pct}%`,W/2,485);
+  x.fillStyle='#1b1f21';x.font='900 50px '+F;x.fillText(`総合称号「${info.title}」`,W/2,570);
+  x.font='60px '+F;x.fillText(results.map(r=>emojiOf(r.s)).join(''),W/2,660);
+  const S=180,G=16,cols=Math.min(5,results.length);
+  results.forEach((r,i)=>{const col=i%5,row=i/5|0,nInRow=Math.min(5,results.length-row*5),X0=(W-(nInRow*S+(nInRow-1)*G))/2+col*(S+G),Y0=710+row*270;
+    x.fillStyle='#f7f7f5';rr(x,X0,Y0,S,S,18);x.fill();x.strokeStyle='#ddd';x.lineWidth=2;x.stroke();
+    const rings=TOWNS[r.name]||[],all=rings.flat().concat(r.pts);if(all.length){
+      const k=Math.cos(all[0][0]*Math.PI/180);let a=1e9,b=1e9,A=-1e9,B=-1e9;for(const p of all){const px=p[1]*k,py=-p[0];a=Math.min(a,px);b=Math.min(b,py);A=Math.max(A,px);B=Math.max(B,py)}
+      const sc=(S-30)/Math.max(A-a,B-b,1e-9),ox=X0+(S-(A-a)*sc)/2,oy=Y0+(S-(B-b)*sc)/2,P=p=>[ox+(p[1]*k-a)*sc,oy+(-p[0]-b)*sc];
+      const path=(rs)=>{x.beginPath();for(const ring of rs){ring.forEach((p,j)=>{const q=P(p);j?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1])});x.closePath()}};
+      path(rings);x.fillStyle='rgba(216,50,31,.22)';x.fill('evenodd');x.strokeStyle='#d8321f';x.lineWidth=3;x.stroke();
+      if(r.pts.length>2){path([r.pts]);x.fillStyle='rgba(47,107,255,.15)';x.fill();x.strokeStyle='#2f6bff';x.lineWidth=3;x.stroke()}}
+    x.fillStyle='#1b1f21';x.font='700 26px '+F;let nm=disp(r.name);while(x.measureText(nm).width>S&&nm.length>2)nm=nm.slice(0,-1);x.fillText(nm,X0+S/2,Y0+S+34);
+    x.fillStyle=colorOf(r.s);x.font='900 32px '+F;x.fillText(r.s+'点',X0+S/2,Y0+S+72)});
+  x.fillStyle='#888';x.font='700 28px '+F;x.fillText('赤＝本物の境界　青＝あなたの線',W/2,H-110);x.fillStyle='#2f6bff';x.fillText(SITE.replace('https://',''),W/2,H-70);
+  return new Promise(res=>c.toBlob(res,'image/png'))}
+// 記録（この端末に保存）
+function saveStats(info){const st=lsGet('dgStats',{plays:0,cats:{},qt:{},ot:{},hist:[],days:[]});st.plays++;
+  if(mode!=='practice'){if(mode!=='daily'){const cs=st.cats[cat]||(st.cats[cat]={plays:0,best:0});cs.plays++;cs.best=Math.max(cs.best,info.pct)}
+    for(const r of results)if(r.t)st.qt[r.t]=(st.qt[r.t]||0)+1;st.ot[info.title]=(st.ot[info.title]||0)+1}
+  if(mode==='daily'&&!st.days.includes(dailyDay))st.days.push(dailyDay);
+  st.hist.unshift({d:jstDay(),l:info.label,tot:info.tot,pct:info.pct,t:info.title});st.hist=st.hist.slice(0,15);lsSet('dgStats',st);return st}
+function streak(days){let n=0,d=Date.parse(jstDay());const s=new Set(days);if(!s.has(jstDay()))d-=864e5;while(s.has(new Date(d).toISOString().slice(0,10))){n++;d-=864e5}return n}
+function showRecords(){track('records_view');$('ov').hidden=false;const st=lsGet('dgStats',{plays:0,cats:{},qt:{},ot:{},hist:[],days:[]});
+  const qAll=titlesFor().map(t=>t[0]),got=(o,t)=>o[t]||0,qN=qAll.filter(t=>got(st.qt,t)).length,oN=OVERALL.filter(([,t])=>got(st.ot,t)).length;
+  const band=(i,arr)=>arr===BANDS?`${BANDS[i]}点〜`:`${OVERALL[i][0]}%〜`;
+  $('card').innerHTML=`<h1>📒 記録・称号</h1><p class="note" style="margin:0">この端末（ブラウザ）に保存されている記録です。</p>
+  <div class="stat" style="margin-top:8px"><div><b>${st.plays}</b>遊んだ回数</div><div><b>${streak(st.days)}</b>今日の5問 連続日数</div><div><b>${qN+oN}/${qAll.length+OVERALL.length}</b>集めた称号</div></div>
+  <h2>エリア別の自己ベスト（達成率）</h2>${Object.keys(st.cats).length?`<table>${CATS.filter(c=>st.cats[c[0]]).map(c=>`<tr><td>${esc(c[2])}</td><td class="n">${st.cats[c[0]].best}%</td><td class="tt">${st.cats[c[0]].plays}回</td></tr>`).join('')}</table>`:'<p class="note">まだ記録がありません（練習モードは含みません）。</p>'}
+  <h2>1問ごとの称号（${qN}/${qAll.length}）</h2><div class="coll">${qAll.map((t,i)=>got(st.qt,t)?`<div>${esc(t)}<small>${band(i,BANDS)}・${got(st.qt,t)}回</small></div>`:`<div class="lock">？？？<small>${band(i,BANDS)}</small></div>`).join('')}</div>
+  <h2>総合称号（${oN}/${OVERALL.length}）</h2><div class="coll">${OVERALL.map(([,t],i)=>got(st.ot,t)?`<div>${esc(t)}<small>${band(i,OVERALL)}・${got(st.ot,t)}回</small></div>`:`<div class="lock">？？？<small>${band(i,OVERALL)}</small></div>`).join('')}</div>
+  <h2>最近の結果</h2>${st.hist.length?`<table>${st.hist.slice(0,10).map(h=>`<tr><td>${h.d.slice(5).replace('-','/')}<br><small style="color:#888">${esc(h.l)}</small></td><td class="n">${h.tot}点</td><td class="tt">${esc(h.t)}</td></tr>`).join('')}</table>`:'<p class="note">まだありません。</p>'}
+  <button id="back" style="width:100%;margin-top:10px">戻る</button>`;$('back').onclick=startScreen}
+function finish(){$('pop').hidden=true;bgmPlay('title');for(const m of hintTags)m.remove();hintTags=[];$('hint').hidden=true;key='';
+  const tot=results.reduce((a,b)=>a+b.s,0),avg=Math.round(tot/results.length),pct=Math.round(tot/(results.length*100)*100),title=overallOf(pct);
+  const isD=mode==='daily',isP=mode==='practice',nb=!isD&&!isP&&avg>(best[cat]||0);
+  const label=isD?`今日の5問 #${dayNo(dailyDay)}`:(isP?'練習・':'')+catOf(cat)[2]+`・${results.length}問`;
+  track('game_finish',{area:cat,mode,questions:results.length,total:tot,percent:pct,title});if(nb){best[cat]=avg;try{localStorage.setItem('dgBest',JSON.stringify(best))}catch(e){}}
+  const emo=results.map(r=>emojiOf(r.s)).join('');
+    const text=`Danchi Guessor ${label}\n${emo} ${tot}点（${pct}%）\n総合称号「${title}」\n${SITE}`;
+  const info={label,tot,pct,title};saveStats(info);
+  if(isD&&!dailyRetry)lsSet('dgDaily',{day:dailyDay,total:tot,emo,text});
   $('ov').hidden=false;
-  $('card').innerHTML=`<h1>結果</h1><p class="note" style="margin:0 0 6px">${esc(catOf(cat)[2])}</p><div class="big">${tot}点</div><p class="bigttl">総合称号「${esc(overallOf(pct))}」</p><p class="pctline">達成率 <b>${pct}%</b></p><p>（${results.length*100}点満点）　平均${avg}点${nb?'　自己ベスト更新！':''}</p>
-  <table>${results.map(r=>`<tr><td>${esc(disp(r.name))}${ward(r.name)?`<small style="color:#888">（${esc(ward(r.name))}）</small>`:''}</td><td class="n">${r.s}点</td><td class="tt">${esc(r.t||'')}</td></tr>`).join('')}</table>
+  $('card').innerHTML=`<h1>結果</h1><p class="note" style="margin:0 0 6px">${esc(label)}</p><div class="big">${tot}点</div><div class="emo">${emo}</div><p class="bigttl">総合称号「${esc(title)}」</p><p class="pctline">達成率 <b>${pct}%</b></p><p>（${results.length*100}点満点）　平均${avg}点${nb?'　自己ベスト更新！':''}</p>
+  <table>${results.map(r=>`<tr><td>${emojiOf(r.s)} ${esc(disp(r.name))}${ward(r.name)?`<small style="color:#888">（${esc(ward(r.name))}）</small>`:''}</td><td class="n">${r.s}点${r.h?`<br><small style="color:#7a5600;font-weight:400">💡${r.h}回</small>`:''}</td><td class="tt">${esc(r.t||'')}</td></tr>`).join('')}</table>
   ${challenge&&mode==='chal'&&challenge.score!=null?`<p class="vs">${tot>challenge.score?'勝ち！':tot<challenge.score?'負け…':'引き分け'}　あなた ${tot}点 vs ${challenge.name?esc(challenge.name):'相手'} ${challenge.score}点</p>`:''}
-  <button class="go" id="share" style="width:100%">この問題で勝負する（URLを作る）</button>
-  <div id="shareBox" hidden><input id="shareUrl" readonly><div class="row"><button id="copy">コピー</button><a id="line" class="btn" target="_blank" rel="noopener">LINEで送る</a></div></div>
   <p id="regMsg" class="note"></p>
+  <div class="row"><button class="go" id="shareT" type="button">📣 結果をシェア</button><button class="go" id="shareI" type="button">🖼 結果画像</button></div><div id="shareTBox"></div><div id="imgBox"></div>
+  ${isD?'':`<button id="share" style="width:100%;margin-top:8px">この問題で友だちと勝負する（URLを作る）</button>
+  <div id="shareBox" hidden><input id="shareUrl" readonly><div class="row"><button id="copy">コピー</button><a id="line" class="btn" target="_blank" rel="noopener">LINEで送る</a></div></div>`}
   <button id="rankBtn2" style="width:100%;margin-top:8px">ランキングを見る</button>
-  <button id="again" style="width:100%;margin-top:8px">もう一度</button>`;
+  <button id="again" style="width:100%;margin-top:8px">ホームに戻る</button>`;
   $('again').onclick=()=>{challenge=null;history.replaceState(null,'',location.pathname);startScreen()};
-  const nm=()=>myName;$('rankBtn2').onclick=()=>showRanking(cat,/^rank/.test(mode)?results.length:5,myName,tot);
-  $('share').onclick=()=>{const u=new URL(location.pathname,location.origin),K=DATA[region].keys;u.searchParams.set('c',cat);u.searchParams.set('q',qs.map(t=>K.indexOf(t)).join('.'));u.searchParams.set('s',tot);if(nm())u.searchParams.set('n',myName);
+  $('rankBtn2').onclick=()=>isD?showRanking('daily',5,myName):showRanking(cat,/^rank/.test(mode)?results.length:5,myName);
+  $('shareT').onclick=()=>shareText(text,$('shareTBox'));
+  $('shareI').onclick=async()=>{track('image_share',{mode});$('shareI').disabled=true;const blob=await makeImage(info);$('shareI').disabled=false;if(!blob)return;
+    const file=new File([blob],'danchi-guessor.png',{type:'image/png'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})&&matchMedia('(pointer:coarse)').matches){navigator.share({files:[file],text}).catch(()=>{});return}
+    const u=URL.createObjectURL(blob);$('imgBox').innerHTML=`<img src="${u}" alt="結果画像" style="width:100%;border-radius:12px;margin-top:8px;border:1px solid #ddd"><a class="btn" style="margin-top:6px;background:#2f6bff" href="${u}" download="danchi-guessor.png">画像を保存</a>`};
+  if($('share')){$('share').onclick=()=>{track('share_create',{area:cat});const u=new URL(location.pathname,location.origin),K=DATA[region].keys;u.searchParams.set('c',cat);u.searchParams.set('q',qs.map(t=>K.indexOf(t)).join('.'));u.searchParams.set('s',tot);if(myName)u.searchParams.set('n',myName);
     $('shareUrl').value=u.toString();$('line').href='https://line.me/R/msg/text/?'+encodeURIComponent(`Danchi Guessor（${catOf(cat)[2]}）で${tot}点だった。同じ問題で勝負！ `+u);$('shareBox').hidden=false};
-  $('copy').onclick=()=>{navigator.clipboard.writeText($('shareUrl').value).then(()=>$('copy').textContent='コピーしました',()=>{$('shareUrl').select()})};
+  $('copy').onclick=()=>{navigator.clipboard.writeText($('shareUrl').value).then(()=>$('copy').textContent='コピーしました',()=>{$('shareUrl').select()})}}
+  if(isP)$('regMsg').textContent='練習モードなのでランキングには登録されません。';
+  if(isD&&myName){if(dailyRetry){$('regMsg').textContent='今日の5問は2回目なので、ランキングには最初の結果が残ります。'}else{$('regMsg').textContent='今日のランキングに登録中…';
+    sb('rpc/submit_daily',{method:'POST',body:JSON.stringify({p_name:myName,p_token:TOKEN,p_day:dailyDay,p_total:tot,p_stg:STG})})
+      .then(r=>{if(r.status==='ok'||r.status==='already')$('regMsg').innerHTML=`今日のランキング：<b>${r.players}人中 ${r.rank}位</b>`+(r.status==='already'?`（記録は最初の${r.total}点）`:'');else $('regMsg').textContent=r.status==='bad_day'?'日付が変わったため、ランキングには登録できませんでした':'この名前は他の人が使っているため、登録できませんでした'})
+      .catch(()=>{$('regMsg').textContent='ランキングに登録できませんでした'})}}
   if(/^rank(5|10|20)$/.test(mode)&&myName){$('regMsg').textContent='ランキングに登録中…';
     sb('rpc/submit_score',{method:'POST',body:JSON.stringify({p_name:myName,p_token:TOKEN,p_cat:cat,p_n:results.length,p_total:tot,p_stg:STG})})
       .then(r=>{if(r.status!=='ok'){$('regMsg').textContent='この名前は他の人が使っているため、ランキングに登録できませんでした';return}
