@@ -340,10 +340,14 @@ function judge(){
   return{iou:u?i1/u:0,dice:ta+tb?2*i1/(ta+tb):0,cover:ta?i1/ta:0,extra:tb?(tb-i1)/tb:0};
 }
 const BANDS=[95,90,80,70,60,50,40,30,20,10,0];
-const titlesFor=()=>[['あなたこそが団地マスター'],['町内会の裏ボスおばちゃん'],['ベテランタクシー運転手'],['回覧板マスター'],['町内会の副会長'],['井戸端会議ママ'],['地元のおじさん'],['チャリ通の高校生'],['新人ウーバー配達員'],['降りるバス停を間違えた人'],['旅行先間違えた人']];
+// 東京ラブホテル街MAPの称号（1問ごと・総合）
+const N_TITLES=[['スーパーモテ男ボーイ'],['夜の帝王'],['週刊誌記者'],['歌舞伎町のスカウトマン'],['夜勤のベテランタクシー運転手'],['合コン幹事'],['終電を逃した会社員'],['マッチングアプリ初心者'],['迷子のおのぼりさん'],['童貞'],['箱入り息子']];
+const N_OVERALL=[[95,'夜の街の生き字引'],[85,'伝説のホスト'],[75,'写真週刊誌のエース'],[65,'夜回り先生'],[55,'キャッチに顔パスの人'],[45,'二次会の案内係'],[35,'終電後の迷子'],[25,'ガイドブック頼みの人'],[15,'夜の街デビュー前夜'],[5,'純情ボーイ'],[0,'永遠の童貞']];
+const titlesFor=()=>region==='night'?N_TITLES:titlesBase();
+const titlesBase=()=>[['あなたこそが団地マスター'],['町内会の裏ボスおばちゃん'],['ベテランタクシー運転手'],['回覧板マスター'],['町内会の副会長'],['井戸端会議ママ'],['地元のおじさん'],['チャリ通の高校生'],['新人ウーバー配達員'],['降りるバス停を間違えた人'],['旅行先間違えた人']];
 // 全体スコアの称号：満点に対する割合（%）で決める。5問でも10問でも同じ基準
 const OVERALL=[[95,'生ける住宅地図'],[85,'地域の生き字引'],[75,'地元の不動産屋のエース'],[65,'市役所の地図担当'],[55,'町内会長'],[45,'ご近所の物知り'],[35,'住んで5年目の人'],[25,'地図アプリが手放せない人'],[15,'道を聞かれると困る人'],[5,'初めて来た観光客'],[0,'地図を逆さに持つ人']];
-const overallOf=pct=>OVERALL.find(([b])=>pct>=b)[1];
+const overallOf=pct=>(region==='night'?N_OVERALL:OVERALL).find(([b])=>pct>=b)[1];
 const titleOf=s=>{const t=titlesFor()[BANDS.findIndex(b=>s>=b)];return t[Math.random()*t.length|0]};
 const colorOf=s=>s>=90?'#c9a227':s>=75?'#d8321f':s>=55?'#e8752a':s>=35?'#2f6bff':'#6b7477';
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -429,13 +433,15 @@ function saveStats(info){const st=lsGet('dgStats',{plays:0,cats:{},qt:{},ot:{},h
   st.hist.unshift({d:jstDay(),l:info.label,tot:info.tot,pct:info.pct,t:info.title});st.hist=st.hist.slice(0,15);lsSet('dgStats',st);return st}
 function streak(days){let n=0,d=Date.parse(jstDay());const s=new Set(days);if(!s.has(jstDay()))d-=864e5;while(s.has(new Date(d).toISOString().slice(0,10))){n++;d-=864e5}return n}
 function showRecords(){track('records_view');$('ov').hidden=false;const st=lsGet('dgStats',{plays:0,cats:{},qt:{},ot:{},hist:[],days:[]});
-  const qAll=titlesFor().map(t=>t[0]),got=(o,t)=>o[t]||0,qN=qAll.filter(t=>got(st.qt,t)).length,oN=OVERALL.filter(([,t])=>got(st.ot,t)).length;
+  const qAll=titlesBase().map(t=>t[0]),got=(o,t)=>o[t]||0,qN=qAll.filter(t=>got(st.qt,t)).length,oN=OVERALL.filter(([,t])=>got(st.ot,t)).length;
   const band=(i,arr)=>arr===BANDS?`${BANDS[i]}点〜`:`${OVERALL[i][0]}%〜`;
   $('card').innerHTML=`<h1>📒 記録・称号</h1><p class="note" style="margin:0">この端末（ブラウザ）に保存されている記録です。</p>
   <div class="stat" style="margin-top:8px"><div><b>${st.plays}</b>遊んだ回数</div><div><b>${streak(st.days)}</b>今日の5問 連続日数</div><div><b>${qN+oN}/${qAll.length+OVERALL.length}</b>集めた称号</div></div>
   <h2>エリア別の自己ベスト（達成率）</h2>${Object.keys(st.cats).length?`<table>${CATS.filter(c=>st.cats[c[0]]).map(c=>`<tr><td>${esc(c[2])}</td><td class="n">${st.cats[c[0]].best}%</td><td class="tt">${st.cats[c[0]].plays}回</td></tr>`).join('')}</table>`:'<p class="note">まだ記録がありません（練習モードは含みません）。</p>'}
   <h2>1問ごとの称号（${qN}/${qAll.length}）</h2><div class="coll">${qAll.map((t,i)=>got(st.qt,t)?`<div>${esc(t)}<small>${band(i,BANDS)}・${got(st.qt,t)}回</small></div>`:`<div class="lock">？？？<small>${band(i,BANDS)}</small></div>`).join('')}</div>
   <h2>総合称号（${oN}/${OVERALL.length}）</h2><div class="coll">${OVERALL.map(([,t],i)=>got(st.ot,t)?`<div>${esc(t)}<small>${band(i,OVERALL)}・${got(st.ot,t)}回</small></div>`:`<div class="lock">？？？<small>${band(i,OVERALL)}</small></div>`).join('')}</div>
+  ${N_TITLES.some(t=>got(st.qt,t[0]))||N_OVERALL.some(([,t])=>got(st.ot,t))?`<h2>🌃 ラブホ編・1問ごとの称号（${N_TITLES.filter(t=>got(st.qt,t[0])).length}/${N_TITLES.length}）</h2><div class="coll">${N_TITLES.map((t,i)=>got(st.qt,t[0])?`<div>${esc(t[0])}<small>${BANDS[i]}点〜・${got(st.qt,t[0])}回</small></div>`:`<div class="lock">？？？<small>${BANDS[i]}点〜</small></div>`).join('')}</div>
+  <h2>🌃 ラブホ編・総合称号（${N_OVERALL.filter(([,t])=>got(st.ot,t)).length}/${N_OVERALL.length}）</h2><div class="coll">${N_OVERALL.map(([b,t])=>got(st.ot,t)?`<div>${esc(t)}<small>${b}%〜・${got(st.ot,t)}回</small></div>`:`<div class="lock">？？？<small>${b}%〜</small></div>`).join('')}</div>`:''}
   <h2>最近の結果</h2>${st.hist.length?`<table>${st.hist.slice(0,10).map(h=>`<tr><td>${h.d.slice(5).replace('-','/')}<br><small style="color:#888">${esc(h.l)}</small></td><td class="n">${h.tot}点</td><td class="tt">${esc(h.t)}</td></tr>`).join('')}</table>`:'<p class="note">まだありません。</p>'}
   <button id="back" style="width:100%;margin-top:10px">戻る</button>`;$('back').onclick=startScreen}
 function finish(){$('pop').hidden=true;bgmPlay('title');for(const m of hintTags)m.remove();hintTags=[];$('hint').hidden=true;key='';
