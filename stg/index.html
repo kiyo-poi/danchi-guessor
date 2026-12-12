@@ -239,7 +239,7 @@ function startScreen(){
   <button id="goPrac" class="sub2" type="button">🔰 練習モード（時間制限なし・ランキングなし）</button>
   <p id="bestLine" class="bestline">${b?`このエリアの最高：1問あたり平均${b}点`:''}</p>
   <div class="tools"><button id="rankBtn" type="button">🏆 ランキング</button><button id="recBtn" type="button">📒 記録・称号</button><button id="bgmBtn2" type="button"></button></div>
-  <details class="how"><summary>遊び方</summary><ol><li>出題された町の境界だと思う場所の角を、地図の上で順にタップします。</li><li>最初の点をもう一度タップすると線が閉じます。「これで決定」で採点です。</li><li>手がかりは道路の名前と、駅や名所などの有名なスポットだけ。そこからの位置関係で推理してください。</li><li>わからない町は「パス」で別の町に替えられます（5問につき1回）。</li><li>東京ラブホテル街MAPは、囲んだ場所が本物に近いほど「近さボーナス」（最大50点）が付きます。</li><li>「ヒント」を押すと近くの町の名前が1つ出ます（1問2回まで。1回につき10点減点）。</li></ol></details>`;
+  <details class="how"><summary>遊び方</summary><ol><li>出題された町の境界だと思う場所の角を、地図の上で順にタップします。</li><li>最初の点をもう一度タップすると線が閉じます。「これで決定」で採点です。</li><li>手がかりは道路の名前と、駅や名所などの有名なスポットだけ。そこからの位置関係で推理してください。</li><li>わからない町は「パス」で別の町に替えられます（5問につき1回）。</li><li>東京ラブホテル街MAPは、囲んだ場所が本物に近いほど「近さボーナス」（最大40点）が付きます。</li><li>「ヒント」を押すと近くの町の名前が1つ出ます（1問2回まで。1回につき10点減点）。</li></ol></details>`;
   $('recBtn').onclick=showRecords;
   $('goPrac').onclick=()=>{const c=$('setSel').value,n=+$('nSel').value;begin(c,d=>{const all=shuffle(d.cat[c]||[]);spare=all.slice(n);passMax=passLeft=Infinity;return all.slice(0,n)},'practice')};
   const segUpd=()=>{for(const x of $('nSeg').children)x.classList.toggle('on',x.dataset.n===$('nSel').value)};segUpd();for(const x of $('nSeg').children)x.onclick=()=>{$('nSel').value=x.dataset.n;segUpd()};
@@ -364,8 +364,8 @@ function showNeighbors(k){
       const el=document.createElement('div');el.className='nbtag';el.textContent=disp(n);nbTags.push(new maplibregl.Marker({element:el}).setLngLat([lng,lat]).addTo(map))}
     nbData=fc(f);nbOn=true;map.getSource('nb').setData(nbData);map.setPaintProperty('nb-l','line-opacity',.7)});
 }
-// 近さボーナス（東京ラブホテル街MAPだけ）：囲んだ場所の中心が本物の中心に近いほど加点。真上なら+50点、1.2km離れると0点
-const BONUS_MAX=50,BONUS_KM=1.2;
+// 近さボーナス（東京ラブホテル街MAPだけ）：囲んだ場所の中心が本物の中心に近いほど加点。真上なら+40点、1km離れると0点
+const BONUS_MAX=40,BONUS_KM=1.0;
 function nearBonus(){if(region!=='night'||pts.length<3)return 0;const t=DATA[region].map[key],cx=pts.reduce((a,p)=>a+p[1],0)/pts.length,cy=pts.reduce((a,p)=>a+p[0],0)/pts.length;
   const km=Math.hypot((cx-t.x)*Math.cos(t.y*Math.PI/180),cy-t.y)*111.32;return Math.round(BONUS_MAX*Math.max(0,1-km/BONUS_KM))}
 function submit(timeout){
